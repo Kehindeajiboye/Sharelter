@@ -1,6 +1,7 @@
 require("dotenv").config();
 const express = require("express");
 const app = express();
+const { sequelize } = require("./models");
 const swaggerUi = require("swagger-ui-express");
 const swaggerJsdoc = require("swagger-jsdoc");
 const authRoute = require("./src/routes/authRoute");
@@ -44,10 +45,20 @@ app.get("/", (req, res) => {
   res.send("WELCOME TO SHARELTER");
 });
 
-app.listen(PORT, () => {
-  console.log(`Server is running on port ${PORT}`);
-});
+const startServer = async () => {
+  try {
+    await sequelize.authenticate();
+    console.log("Database connected successfully.");
+    app.listen(PORT, () => {
+      console.log(`Server is running on port ${PORT}`);
+    });
+  } catch (error) {
+    console.error("Unable to connect to the database:", error);
+    process.exit(1); // Exit the process with an error code
+  }
+};
 
+startServer();
 
 app.use('/auth', authRoute);
 app.use('/user', userRoute);

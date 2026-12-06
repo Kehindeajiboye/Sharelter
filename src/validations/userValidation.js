@@ -20,6 +20,12 @@ const updateUserSchema = Joi.object({
     }),
 });
 
+const reportSchema = Joi.object({
+    description: Joi.string().max(1000),
+    type: Joi.string().required()
+});
+
 module.exports = {
     updateUserSchema,
+    reportSchema
 };

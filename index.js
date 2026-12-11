@@ -2,6 +2,7 @@ require("dotenv").config();
 const express = require("express");
 const app = express();
 const { sequelize } = require("./models");
+const cors = require('cors');
 const swaggerUi = require("swagger-ui-express");
 const swaggerJsdoc = require("swagger-jsdoc");
 const authRoute = require("./src/routes/authRoute");
@@ -9,6 +10,11 @@ const userRoute = require("./src/routes/userRoute");
 const adminRoute = require("./src/routes/adminRoute");
 const PORT = process.env.PORT || 3000;
 
+
+app.use(cors({
+  origin: 'http://localhost:5173',
+  exposedHeaders: ['Authorization']
+}));
 
 app.use(express.json());
 

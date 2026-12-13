@@ -55,6 +55,10 @@ module.exports = {
         type: Sequelize.STRING,
         allowNull: true
       },
+      suspended: {
+        type: Sequelize.BOOLEAN,
+        defaultValue: false
+      },
       is_active: {
         type: Sequelize.BOOLEAN,
         defaultValue: false

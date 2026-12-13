@@ -28,7 +28,8 @@ module.exports = (sequelize, DataTypes) => {
     size: DataTypes.ENUM("moderate", "large"),
     verification_status: DataTypes.ENUM("pending","verified", "draft", "rejected"),
     listing_status: DataTypes.ENUM("available", "not available"),
-    reason_for_rejection: DataTypes.STRING
+    reason_for_rejection: DataTypes.STRING,
+    suspended: DataTypes.BOOLEAN
   }, {
     sequelize,
     modelName: 'Listing',

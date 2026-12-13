@@ -25,6 +25,7 @@ module.exports = (sequelize, DataTypes) => {
     verification_status: DataTypes.ENUM("pending", "verified", "rejected"),
     profile_image_url: DataTypes.STRING,
     profile_image_id: DataTypes.STRING,
+    suspended: DataTypes.BOOLEAN,
     is_active: DataTypes.BOOLEAN
   }, {
     sequelize,

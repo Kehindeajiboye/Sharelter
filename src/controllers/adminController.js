@@ -1,6 +1,7 @@
-const { User, Listing, AuditLog, Report } = require("../../models");
+const { User, Listing, AuditLog, Report, ReportAction } = require("../../models");
 const { v4: uuidv4 } = require("uuid");
 const { sendEmail } = require("../utils/utils");
+const { reportFormSchema } = require("../validations/adminValidation");
 
 
 // const getAllUsers = async (req, res) => {
@@ -649,6 +650,154 @@ const getDashboardStats = async (req, res) => {
 }
 
 
+const resolveReport = async (req, res) => {
+    const { report_id } = req.params
+
+    const { error, value } = reportFormSchema.validate(req.body, { abortEarly: false });
+    console.log("Validation error:", error); // Log the validation error for debugging
+
+    if (error) {
+        return res.status(400).json({
+            status: "error",
+            message: error.details.map(detail => detail.message)
+        });
+    }
+
+    const t = await sequelize.transaction();
+
+    try {
+        const report = await Report.findByPk(report_id, { transaction: t })
+
+        if (!report) {
+            return res.status(404).json({
+                status: false,
+                message: "Report not found"
+            })
+        }
+
+        report.status = "resolved"
+        await report.save({ transaction: t })
+
+        await ReportAction.create({
+            report_id: report.report_id,
+            admin_id: req.user.user_id,
+            report_action: value.report_action
+        }, { transaction: t })
+
+        await AuditLog.create({
+            audit_id: uuidv4(),
+            admin_id: req.user.user_id,
+            action_taken: "Resolved Report",
+            description: `Report with ID ${report_id} has been resolved by admin ${req.user.user_id}`
+        }, { transaction: t })
+
+        await t.commit()
+
+        res.status(200).json({
+            status: true,
+            message: "Report resolved successfully",
+            data: report
+        })
+
+    } catch (error) {
+        await t.rollback()
+        res.status(500).json({
+            status: false,
+            message: "Error resolving report"
+        })
+    }
+}
+
+
+const dismissReport = async (req, res) => {
+    const { report_id } = req.params
+
+    const { error, value } = reportFormSchema.validate(req.body, { abortEarly: false });
+    console.log("Validation error:", error); // Log the validation error for debugging
+
+    if (error) {
+        return res.status(400).json({
+            status: "error",
+            message: error.details.map(detail => detail.message)
+        });
+    }
+
+    const t = await sequelize.transaction();
+
+    try {
+        const report = await Report.findByPk(report_id, { transaction: t })
+
+        if (!report) {
+            return res.status(404).json({
+                status: false,
+                message: "Report not found"
+            })
+        }
+
+        report.status = "dismissed"
+        await report.save({ transaction: t })
+
+        await ReportAction.create({
+            report_id: report.report_id,
+            admin_id: req.user.user_id,
+            report_action: value.report_action
+        }, { transaction: t })
+
+        await AuditLog.create({
+            audit_id: uuidv4(),
+            admin_id: req.user.user_id,
+            action_taken: "Dismissed Report",
+            description: `Report with ID ${report_id} has been dismissed by admin ${req.user.user_id}`
+        }, { transaction: t })
+
+        await t.commit()
+
+        res.status(200).json({
+            status: true,
+            message: "Report dismissed successfully",
+            data: report
+        })
+
+    } catch (error) {
+        await t.rollback()
+        res.status(500).json({
+            status: false,
+            message: "Error dismissing report"
+        })
+    }
+}
+
+
+const getReportActions = async (req, res) => {
+    try {
+        const page = Math.max(1, parseInt(req.query.page, 10) || 1); // Default to page 1 if not provided
+        const limit = Math.min(10, parseInt(req.query.limit, 10) || 10); // Default to 10 items per page if not provided
+        const offset = (page - 1) * limit;
+
+        const { count, rows: reportActions } = await ReportAction.findAndCountAll({
+            limit,
+            offset
+        });
+
+        res.status(200).json({
+            status: true,
+            message: "Report actions fetched successfully",
+            data: reportActions,
+            pagination: {
+                page,   
+                limit,
+                total: count
+            }
+        });
+    } catch (error) {
+        res.status(500).json({
+            status: false,
+            message: "Error fetching report actions"
+        });
+    }
+}
+
+
 module.exports = {
     getAllUsers,
     getAllListings,
@@ -660,5 +809,8 @@ module.exports = {
     unsuspendListing,
     getPendingReports,
     suspendUser,
-    unsuspendUser
+    unsuspendUser,
+    resolveReport,
+    dismissReport,
+    getReportActions
 }

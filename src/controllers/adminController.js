@@ -1,4 +1,4 @@
-const { User, Listing, AuditLog } = require("../../models");
+const { User, Listing, AuditLog, Report } = require("../../models");
 const { v4: uuidv4 } = require("uuid");
 const { sendEmail } = require("../utils/utils");
 
@@ -481,15 +481,184 @@ const unsuspendListing = async (req, res) => {
 }
 
 
+const suspendUser = async (req, res) => {
+    const { user_id } = req.params
+    const t = await sequelize.transaction();
+
+    try {
+        const user = await User.findByPk(user_id, { transaction: t })
+
+        if (!user) {
+            return res.status(404).json({
+                status: false,
+                message: "User not found"
+            })
+        }
+
+        if (user.suspended) {
+            return res.status(500).json({
+                status: false,
+                message: "User is already suspended"
+            })
+        }
+
+        user.suspended = true
+        await user.save({ transaction: t })
+
+        const audit_id = uuidv4(); // Generate a unique audit_id
+
+        await AuditLog.create({
+            audit_id,
+            admin_id: req.user.user_id,
+            action_taken: "Suspended User",
+            description: `User with ID ${user_id} has been suspended by admin ${req.user.user_id}`
+        }, { transaction: t })
+
+        await t.commit(); // Commit the transaction
+
+        const payload = {
+            firstName: user.first_name
+        }
+
+        await sendEmail(user.email, "Sharelter", payload, "userSuspended")
+
+        res.status(200).json({
+            status: true,
+            message: "User suspended successfully",
+            data: user
+        })
+
+    } catch (error) {
+        await t.rollback(); // Rollback the transaction in case of error
+        res.status(500).json({
+            status: false,
+            message: "Error suspending user"
+        })
+    }
+}
+
+
+const unsuspendUser = async (req, res) => {
+    const { user_id } = req.params
+    const t = await sequelize.transaction();
+
+    try {
+        const user = await User.findByPk(user_id, { transaction: t })
+
+        if (!user) {
+            return res.status(404).json({
+                status: false,
+                message: "User not found"
+            })
+        }
+
+        if (!user.suspended) {
+            return res.status(500).json({
+                status: false,
+                message: "User is not suspended"
+            })
+        }
+
+        user.suspended = false
+        await user.save({ transaction: t })
+
+        const audit_id = uuidv4(); // Generate a unique audit_id
+
+        await AuditLog.create({
+            audit_id,
+            admin_id: req.user.user_id,
+            action_taken: "Unsuspended User",
+            description: `User with ID ${user_id} has been unsuspended by admin ${req.user.user_id}`
+        }, { transaction: t })
+
+        await t.commit(); // Commit the transaction
+
+        const payload = {
+            firstName: user.first_name
+        }
+
+        await sendEmail(user.email, "Sharelter", payload, "userUnsuspended")
+
+        res.status(200).json({
+            status: true,
+            message: "User unsuspended successfully",
+            data: user
+        })
+
+    } catch (error) {
+        await t.rollback(); // Rollback the transaction in case of error
+        res.status(500).json({
+            status: false,
+            message: "Error unsuspending user"
+        })
+    }
+}
+
+
+const getDashboardStats = async (req, res) => {
+
+    try {
+        const [
+            totalUsers,
+            totalListings,
+            pendingListings,
+            approvedListings,
+            rejectedListings,
+            pendingReports
+        ] = await Promise.all([
+            User.count(),
+
+            Listing.count(),
+
+            Listing.count({
+                where: { verification_status: 'pending' }
+            }),
+
+            Listing.count({
+                where: { verification_status: 'verified' }
+            }),
+
+            Listing.count({
+                where: { verification_status: 'rejected' }
+            }),
+
+            Report.count({
+                where: { status: 'pending' }
+            })
+        ]);
+
+        res.status(200).json({
+            status: true,
+            message: "Dashboard stats fetched successfully",
+            data: {
+                totalUsers,
+                totalListings,
+                pendingListings,
+                approvedListings,
+                rejectedListings,
+                pendingReports
+            }
+        })
+
+    } catch (error) {
+        res.status(500).json({
+            status: false,
+            message: "Error fetching dashboard stats"
+        })
+    }
+}
 
 
 module.exports = {
     getAllUsers,
     getAllListings,
     getPendingListings,
+    getDashboardStats,
     rejectListing,
     approveListing,
     suspendListing,
     unsuspendListing,
-    getPendingReports
+    getPendingReports,
+    suspendUser,
+    unsuspendUser
 }
